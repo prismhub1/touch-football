@@ -1,0 +1,513 @@
+-- =============================================
+-- Prism Hub - Mobile Version (Full + 0 MS) 
+-- + Fully Integrated Reach Script
+-- =============================================
+
+local WindUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Footagesus/WindUI/main/dist/main.lua"))()
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local client = Players.LocalPlayer
+
+local function getBall()
+    local field = Workspace:FindFirstChild("FootballField")
+    return field and field:FindFirstChild("SoccerBall")
+end
+
+-- =============================================
+-- REACH SYSTEM (Your Original Script Fully Integrated)
+-- =============================================
+local reachRange = 3
+local reachActive = true
+
+local function setupReachHook()
+    local mt = getrawmetatable(game)
+    setreadonly(mt, false)
+    local oldIndex = mt.__index
+
+    mt.__index = function(self, key)
+        if key == "Position" and reachActive then
+            local ball = getBall()
+            if ball then
+                local char = client.Character
+                if char and self.Parent == char and self.Name == "UpperTorso" then
+                    local realPos = oldIndex(self, key)
+                    local ballPos = ball.Position
+                    local dist = (ballPos - realPos).Magnitude
+
+                    if dist <= reachRange and dist > 1.825 then
+                        local head = char:FindFirstChild("Head")
+                        if head then
+                            local headPos = head.Position
+                            local flatBallPos = Vector3.new(ballPos.X, headPos.Y, ballPos.Z)
+                            local direction = (flatBallPos - headPos).Unit
+                            return flatBallPos - direction * 1.5
+                        end
+                    end
+                end
+            end
+        end
+        return oldIndex(self, key)
+    end
+
+    setreadonly(mt, true)
+end
+
+local Reach = {
+    Enabled = false,
+    Value = 3,
+    Start = function(self)
+        if self.Enabled then return end
+        self.Enabled = true
+        reachActive = true
+        reachRange = self.Value
+        setupReachHook()
+    end,
+    Stop = function(self)
+        self.Enabled = false
+        reachActive = false
+    end
+}
+
+-- =============================================
+-- OTHER SYSTEMS
+-- =============================================
+local Sneaky = { Enabled = false, Conn = nil, Radius = 7, HeadTPCloseDist = 7 }
+
+Sneaky.Start = function(self)
+    if self.Conn then return end
+    self.Conn = RunService.Heartbeat:Connect(function()
+        if not self.Enabled then return end
+        local ball = getBall()
+        local char = client.Character
+        if not ball or not char then return end
+        local root = char:FindFirstChild("HumanoidRootPart")
+        local lowerTorso = char:FindFirstChild("LowerTorso")
+        local head = char:FindFirstChild("Head")
+        if not root or not lowerTorso or not head then return end
+
+        local ballPos = ball.Position
+        local dist = (ballPos - root.Position).Magnitude
+        if dist > self.Radius or dist < 0.8 then return end
+
+        if ballPos.Y < lowerTorso.Position.Y + 3.5 then
+            local targetPos = lowerTorso.Position + lowerTorso.CFrame.LookVector * 3.2
+            local currentVel = ball.AssemblyLinearVelocity
+            local direction = (targetPos - ballPos).Unit
+            local pull = direction * 72 * (1 - dist / self.Radius) * 0.85
+            ball.AssemblyLinearVelocity = currentVel * 0.88 + pull * 13.5
+
+            if root.AssemblyLinearVelocity.Magnitude > 4 then
+                ball.AssemblyLinearVelocity += root.AssemblyLinearVelocity * 0.38
+            end
+            if dist < 6 then
+                ball.CFrame = CFrame.new(ballPos:Lerp(targetPos, 0.26))
+            end
+        else
+            local isClose = dist < self.HeadTPCloseDist
+            if isClose then
+                local headTarget = head.Position + Vector3.new(0, 2.1, 0)
+                ball.CFrame = CFrame.new(headTarget)
+                ball.AssemblyLinearVelocity = Vector3.new(ball.AssemblyLinearVelocity.X * 0.7, 27, ball.AssemblyLinearVelocity.Z * 0.7)
+            else
+                local targetPos = head.Position + Vector3.new(0, 2.0, 0)
+                local direction = (targetPos - ballPos).Unit
+                local pull = direction * 45 * (1 - dist / self.Radius) * 1.1
+                ball.AssemblyLinearVelocity = ball.AssemblyLinearVelocity * 0.82 + pull * 16
+            end
+        end
+    end)
+end
+
+Sneaky.Stop = function(self)
+    if self.Conn then self.Conn:Disconnect() self.Conn = nil end
+end
+
+local AutoHeader = { Enabled = false, Conn = nil, Radius = 10, Strength = 82 }
+
+AutoHeader.Start = function(self)
+    if self.Conn then return end
+    self.Conn = RunService.Heartbeat:Connect(function()
+        if not self.Enabled then return end
+        local ball = getBall()
+        local char = client.Character
+        if not ball or not char then return end
+
+        local root = char:FindFirstChild("HumanoidRootPart")
+        local lowerTorso = char:FindFirstChild("LowerTorso")
+        if not root or not lowerTorso then return end
+
+        local ballPos = ball.Position
+        local dist = (ballPos - root.Position).Magnitude
+        if dist > self.Radius or dist < 0.8 then return end
+
+        local lookVec = root.CFrame.LookVector
+
+        if ballPos.Y < lowerTorso.Position.Y + 3.5 then
+            local targetPos = lowerTorso.Position + lookVec * 3.2
+            local currentVel = ball.AssemblyLinearVelocity
+            local direction = (targetPos - ballPos).Unit
+            local pull = direction * 72 * (1 - dist / self.Radius) * 0.85
+            ball.AssemblyLinearVelocity = currentVel * 0.88 + pull * 13.5
+
+            if root.AssemblyLinearVelocity.Magnitude > 4 then
+                ball.AssemblyLinearVelocity += root.AssemblyLinearVelocity * 0.38
+            end
+            if dist < 6 then
+                ball.CFrame = CFrame.new(ballPos:Lerp(targetPos, 0.28))
+            end
+        else
+            local headerTarget = lowerTorso.Position + Vector3.new(0, 4.45, 0) + lookVec * 3.2
+            local isClose = dist < 6.8
+
+            if isClose then
+                ball.CFrame = CFrame.new(ballPos:Lerp(headerTarget, 0.62))
+                ball.AssemblyLinearVelocity = Vector3.new(lookVec.X * 14, 18.5, lookVec.Z * 14) + 
+                                             Vector3.new((math.random()-0.5)*5, 0, (math.random()-0.5)*5)
+            else
+                local direction = (headerTarget - ballPos).Unit
+                local pull = direction * self.Strength * (1 - dist / self.Radius) * 1.28
+                ball.AssemblyLinearVelocity = ball.AssemblyLinearVelocity * 0.68 + pull * 26
+            end
+        end
+    end)
+end
+
+AutoHeader.Stop = function(self)
+    if self.Conn then self.Conn:Disconnect() self.Conn = nil end
+end
+
+local GKSneaky = {
+    Enabled = false, Conn = nil, Radius = 9.5, Power = 22, Height = 62,
+    ControlHeight = 1.8, FaceEnabled = true, FaceSmoothness = 0.25
+}
+
+GKSneaky.Start = function(self)
+    if self.Conn then return end
+    self.Conn = RunService.Heartbeat:Connect(function()
+        if not self.Enabled then return end
+        local ball = getBall()
+        local char = client.Character
+        if not ball or not char then return end
+
+        local head = char:FindFirstChild("Head")
+        local torso = char:FindFirstChild("LowerTorso")
+        local root = char:FindFirstChild("HumanoidRootPart")
+        if not head or not torso or not root then return end
+
+        if (ball.Position - torso.Position).Magnitude > self.Radius then return end
+
+        if self.FaceEnabled then
+            local direction = (ball.Position - root.Position) * Vector3.new(1, 0, 1)
+            if direction.Magnitude > 0 then
+                direction = direction.Unit
+                local currentLook = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+                local newLook = currentLook:Lerp(direction, self.FaceSmoothness)
+                root.CFrame = CFrame.lookAt(root.Position, root.Position + newLook)
+            end
+        end
+
+        local controlPoint = head.Position + Vector3.new(0, self.ControlHeight, 0)
+        local lookVector = root.CFrame.LookVector
+        local velocity = Vector3.new(0, self.Height, 0) - lookVector * self.Power
+        ball.CFrame = CFrame.new(ball.Position:Lerp(controlPoint, 0.82))
+        ball.AssemblyLinearVelocity = velocity
+    end)
+end
+
+GKSneaky.Stop = function(self)
+    if self.Conn then self.Conn:Disconnect() self.Conn = nil end
+    local ball = getBall()
+    if ball then ball.AssemblyLinearVelocity = Vector3.new(0, 25, 0) end
+end
+
+local Poker = { Enabled = false, Conn = nil }
+local Teleport = { 
+    Action = function()
+        local ball = getBall()
+        local char = client.Character
+        if ball and char then
+            local root = char:FindFirstChild("HumanoidRootPart")
+            if root then
+                ball.CFrame = CFrame.new(root.Position + root.CFrame.LookVector * 3.5)
+                ball.AssemblyLinearVelocity = Vector3.zero
+            end
+        end
+    end 
+}
+
+local function StartPoker()
+    if Poker.Conn then return end
+    Poker.Conn = RunService.Heartbeat:Connect(function()
+        if not Poker.Enabled then return end
+        local ball = getBall()
+        local char = client.Character
+        if not ball or not char then return end
+        local root = char:FindFirstChild("HumanoidRootPart")
+        local hum = char:FindFirstChild("Humanoid")
+        if not root or not hum then return end
+        local dist = (root.Position - ball.Position).Magnitude
+        if dist < 28 then
+            hum:MoveTo(ball.Position)
+            if dist < 13 then hum.Jump = true end
+            Reach.Value = 15
+        else
+            if Reach.Value > 11 then Reach.Value = 11 end
+        end
+    end)
+end
+
+local function StopPoker()
+    if Poker.Conn then Poker.Conn:Disconnect() Poker.Conn = nil end
+    if Reach.Value > 11 then Reach.Value = 11 end
+end
+
+-- Fake 0 MS
+local FakePing = { Enabled = false, Conn = nil }
+
+FakePing.Start = function(self)
+    if self.Conn then return end
+    self.Conn = RunService.RenderStepped:Connect(function()
+        if not self.Enabled then return end
+        for _, gui in ipairs(client.PlayerGui:GetDescendants()) do
+            if gui:IsA("TextLabel") and (gui.Text:find("%d+ms") or gui.Text:find("ms")) then
+                gui.Text = "0ms"
+                gui.TextColor3 = Color3.fromRGB(0, 255, 80)
+                gui.Font = Enum.Font.GothamBold
+            end
+        end
+    end)
+end
+
+FakePing.Stop = function(self)
+    if self.Conn then self.Conn:Disconnect() self.Conn = nil end
+end
+
+-- =============================================
+-- FLOATING BUTTONS
+-- =============================================
+local floatingButtons = {}
+local buttonColors = {
+    Sneaky = Color3.fromRGB(255, 85, 85),
+    AutoHeader = Color3.fromRGB(255, 140, 0),
+    GKSneaky = Color3.fromRGB(170, 85, 255),
+    Teleport = Color3.fromRGB(85, 170, 255),
+    Poker = Color3.fromRGB(255, 200, 85)
+}
+
+local function createFloatingButton(name, system, xOffset, yOffset, isTeleport, isPoker)
+    local displayName = name == "GKSneaky" and "Save Sneaky" or (name == "AutoHeader" and "Auto Header" or name)
+    local sg = Instance.new("ScreenGui")
+    sg.ResetOnSpawn = false
+    sg.Enabled = false
+    sg.Parent = client:WaitForChild("PlayerGui")
+
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(0, 210, 0, 75)
+    frame.Position = UDim2.new(0.5, xOffset, 0, yOffset)
+    frame.BackgroundColor3 = Color3.fromRGB(28, 28, 34)
+    frame.Parent = sg
+    Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 14)
+
+    local stroke = Instance.new("UIStroke", frame)
+    stroke.Color = buttonColors[name]
+    stroke.Thickness = 2.8
+
+    local title = Instance.new("TextLabel")
+    title.Text = displayName
+    title.Size = UDim2.new(1, 0, 0, 30)
+    title.Position = UDim2.new(0, 0, 0, 6)
+    title.BackgroundTransparency = 1
+    title.TextColor3 = Color3.new(1,1,1)
+    title.TextSize = 16
+    title.Font = Enum.Font.GothamBold
+    title.Parent = frame
+
+    local actionBtn = Instance.new("TextButton")
+    actionBtn.Text = displayName .. " OFF"
+    actionBtn.Size = UDim2.new(1, -16, 0, 36)
+    actionBtn.Position = UDim2.new(0, 8, 0, 34)
+    actionBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 48)
+    actionBtn.TextColor3 = Color3.new(1,1,1)
+    actionBtn.TextSize = 15
+    actionBtn.Font = Enum.Font.GothamSemibold
+    actionBtn.Parent = frame
+    Instance.new("UICorner", actionBtn).CornerRadius = UDim.new(0, 10)
+
+    -- Dragging
+    local isDragging = false
+    local dragStart, frameStart
+    title.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            isDragging = true
+            dragStart = input.Position
+            frameStart = frame.Position
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if isDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - dragStart
+            frame.Position = UDim2.new(frameStart.X.Scale, frameStart.X.Offset + delta.X, frameStart.Y.Scale, frameStart.Y.Offset + delta.Y)
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            isDragging = false
+        end
+    end)
+
+    actionBtn.MouseButton1Click:Connect(function()
+        if isTeleport then
+            system.Action()
+        elseif isPoker then
+            Poker.Enabled = not Poker.Enabled
+            actionBtn.Text = displayName .. (Poker.Enabled and " ON" or " OFF")
+            actionBtn.BackgroundColor3 = Poker.Enabled and Color3.fromRGB(80, 220, 100) or Color3.fromRGB(40, 40, 48)
+            if Poker.Enabled then StartPoker() else StopPoker() end
+        else
+            system.Enabled = not system.Enabled
+            actionBtn.Text = displayName .. (system.Enabled and " ON" or " OFF")
+            actionBtn.BackgroundColor3 = system.Enabled and Color3.fromRGB(80, 220, 100) or Color3.fromRGB(40, 40, 48)
+            if system.Enabled then system:Start() else system:Stop() end
+        end
+    end)
+
+    floatingButtons[name] = {Frame = frame, Button = actionBtn, ScreenGui = sg}
+end
+
+createFloatingButton("Sneaky", Sneaky, -120, 80)
+createFloatingButton("AutoHeader", AutoHeader, 110, 80)
+createFloatingButton("Poker", nil, 110, 165, false, true)
+createFloatingButton("Teleport", Teleport, -120, 165, true)
+createFloatingButton("GKSneaky", GKSneaky, -120, 250)
+
+-- =============================================
+-- WindUI INTERFACE
+-- =============================================
+local Window = WindUI:CreateWindow({Title = "Prism Hub", Icon = "rbxassetid://4483345998", Theme = "Crimson"})
+
+local MainTab = Window:Tab({Title = "Main"})
+local SneakyTab = Window:Tab({Title = "Sneaky"})
+local HeaderTab = Window:Tab({Title = "Header"})
+local GKSneakyTab = Window:Tab({Title = "GK Sneaky"})
+local SkillsTab = Window:Tab({Title = "Skills"})
+local ButtonsTab = Window:Tab({Title = "Buttons"})
+local LeaderboardTab = Window:Tab({Title = "Leaderboard"})
+local UITab = Window:Tab({Title = "UI"})
+local MiscTab = Window:Tab({Title = "Misc"})
+
+-- Main Tab
+MainTab:Toggle({Title = "Sneaky Control", Value = false, Callback = function(v) Sneaky.Enabled = v if v then Sneaky:Start() else Sneaky:Stop() end end})
+MainTab:Toggle({Title = "Auto Header", Value = false, Callback = function(v) AutoHeader.Enabled = v if v then AutoHeader:Start() else AutoHeader:Stop() end end})
+
+-- Sneaky Tab
+SneakyTab:Toggle({Title = "Enable Sneaky", Value = false, Callback = function(v) Sneaky.Enabled = v if v then Sneaky:Start() else Sneaky:Stop() end end})
+
+-- Header Tab
+HeaderTab:Toggle({Title = "Enable Auto Header", Value = false, Callback = function(v) AutoHeader.Enabled = v if v then AutoHeader:Start() else AutoHeader:Stop() end end})
+HeaderTab:Slider({Title = "Header Radius", Min = 5, Max = 20, Default = 10, Callback = function(v) AutoHeader.Radius = v end})
+HeaderTab:Slider({Title = "Header Strength", Min = 50, Max = 110, Default = 82, Callback = function(v) AutoHeader.Strength = v end})
+
+-- GK Sneaky Tab
+GKSneakyTab:Toggle({Title = "Enable Save Sneaky", Value = false, Callback = function(v) GKSneaky.Enabled = v if v then GKSneaky:Start() else GKSneaky:Stop() end end})
+GKSneakyTab:Toggle({Title = "Auto Face Ball", Value = true, Callback = function(v) GKSneaky.FaceEnabled = v end})
+GKSneakyTab:Slider({Title = "Height", Min = 30, Max = 90, Default = 62, Callback = function(v) GKSneaky.Height = v end})
+GKSneakyTab:Slider({Title = "Power", Min = 10, Max = 40, Default = 22, Callback = function(v) GKSneaky.Power = v end})
+GKSneakyTab:Slider({Title = "Radius", Min = 5, Max = 20, Default = 9.5, Callback = function(v) GKSneaky.Radius = v end})
+
+-- Skills Tab (Reach Fully Working)
+SkillsTab:Toggle({Title = "Reach / Smart Kick", Value = false, Callback = function(v) 
+    if v then Reach:Start() else Reach:Stop() end 
+end})
+
+SkillsTab:Input({Title = "Reach Distance (1-10)", Value = "3", Callback = function(val)
+    local num = tonumber(val)
+    if num then
+        if num < 1 then num = 1 end
+        if num > 10 then num = 10 end
+        reachRange = num
+        Reach.Value = num
+    else
+        reachRange = 3
+        Reach.Value = 3
+    end
+end})
+
+SkillsTab:Button({Title = "Teleport Ball Infront", Callback = Teleport.Action})
+SkillsTab:Button({Title = "Delete Ball", Callback = function() local b = getBall() if b then b:Destroy() end end})
+
+-- Buttons Tab
+ButtonsTab:Toggle({Title = "Show Sneaky Button", Value = false, Callback = function(v) if floatingButtons["Sneaky"] then floatingButtons["Sneaky"].ScreenGui.Enabled = v end end})
+ButtonsTab:Toggle({Title = "Show Auto Header Button", Value = false, Callback = function(v) if floatingButtons["AutoHeader"] then floatingButtons["AutoHeader"].ScreenGui.Enabled = v end end})
+ButtonsTab:Toggle({Title = "Show Poker Button", Value = false, Callback = function(v) if floatingButtons["Poker"] then floatingButtons["Poker"].ScreenGui.Enabled = v end end})
+ButtonsTab:Toggle({Title = "Show Teleport Button", Value = false, Callback = function(v) if floatingButtons["Teleport"] then floatingButtons["Teleport"].ScreenGui.Enabled = v end end})
+ButtonsTab:Toggle({Title = "Show Save Sneaky Button", Value = false, Callback = function(v) if floatingButtons["GKSneaky"] then floatingButtons["GKSneaky"].ScreenGui.Enabled = v end end})
+
+-- Misc Tab
+MiscTab:Toggle({
+    Title = "0 MS (Fake Ping)",
+    Value = false,
+    Callback = function(v)
+        FakePing.Enabled = v
+        if v then FakePing:Start() else FakePing:Stop() end
+    end
+})
+
+MiscTab:Button({Title = "Force Refresh 0ms", Callback = function()
+    FakePing:Stop()
+    task.wait(0.1)
+    FakePing:Start()
+end})
+
+-- Leaderboard Tab
+LeaderboardTab:Paragraph({Title = "Set Stats Anytime", Desc = "Whatever you type gets sent to the server"})
+local WinsInput = LeaderboardTab:Input({Title = "Wins", Value = "3066"})
+local GoalsInput = LeaderboardTab:Input({Title = "Goals", Value = "5043"})
+local BPAInput = LeaderboardTab:Input({Title = "BPA", Value = "47"})
+local AssistsInput = LeaderboardTab:Input({Title = "Assists", Value = "2047"})
+local SavesInput = LeaderboardTab:Input({Title = "Saves", Value = "2034"})
+local BucksInput = LeaderboardTab:Input({Title = "Bucks", Value = "99999999999"})
+local ClanInput = LeaderboardTab:Input({Title = "Clan", Value = "MAGIC"})
+
+LeaderboardTab:Button({
+    Title = "Set All Stats (Including Bucks)",
+    Callback = function()
+        local GiveBonus = ReplicatedStorage:WaitForChild("GiveBonus")
+        GiveBonus:FireServer({
+            Wins = tonumber(WinsInput.Value) or 0,
+            Goals = tonumber(GoalsInput.Value) or 0,
+            BPA = tonumber(BPAInput.Value) or 0,
+            Assists = tonumber(AssistsInput.Value) or 0,
+            Saves = tonumber(SavesInput.Value) or 0,
+            Bucks = tonumber(BucksInput.Value) or 99999999999,
+            Clan = ClanInput.Value or "MAGIC"
+        })
+        WindUI:Notify({Title = "Stats Updated", Content = "Success!", Duration = 4})
+    end
+})
+
+-- UI Tab
+local themes = {}
+for name in pairs(WindUI:GetThemes() or {}) do table.insert(themes, name) end
+table.sort(themes)
+
+UITab:Dropdown({
+    Title = "Select Theme",
+    Values = themes,
+    Value = "Sky",
+    Callback = function(selected) WindUI:SetTheme(selected) end
+})
+
+-- Final Notification
+task.wait(0.5)
+WindUI:Notify({
+    Title = "Prism Hub",
+    Content = "Loaded Successfully!\nReach Script Fully Integrated",
+    Duration = 8
+})
+
+print("Prism Hub loaded successfully")
